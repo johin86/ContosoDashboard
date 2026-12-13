@@ -78,6 +78,7 @@ ContosoDashboard is built using ASP.NET Core 10.0 with Blazor Server and provide
 - **Data Models**: Complete entity framework models for Users, Tasks, Projects, Notifications, and Announcements
 - **Business Services**: Service layer for all core functionality (Tasks, Projects, Users, Notifications, Dashboard)
 - **Database Context**: EF Core DbContext with relationships, indexes, and seed data
+- **Document Management**: Authorized upload, search, preview/download, sharing, replacement, deletion, local storage, and audit reports
 
 ### 🔧 Technical Stack
 
@@ -134,6 +135,14 @@ public interface IFileStorageService
 **File upload best practice:** When implementing file uploads, generate unique file paths (using GUID) before database insertion to prevent duplicate key violations and orphaned records.
 
 ## Getting Started
+
+### Document feature (training configuration)
+
+Document uploads are stored outside `wwwroot` below `AppData/uploads`. Configure the root with
+`DocumentStorage:Root`. Malware scanning is fail-closed and disabled unless
+`MalwareScanner:ExecutablePath` points to a local executable. Set
+`MalwareScanner:TimeoutSeconds` to control the process timeout. Both settings are documented in
+`specs/001-document-upload-management/quickstart.md`. Mock authentication remains training-only.
 
 ### Prerequisites
 

@@ -1,0 +1,185 @@
+openapi: 3.0.3
+info:
+  title: ContosoDashboard Document Operations
+  version: 1.0.0
+  description: |
+    Training-only HTTP contracts. All operations require the existing mock
+    authentication cookie and enforce authorization in DocumentService.
+servers:
+  - url: http://localhost:5000
+paths:
+  /api/documents:
+    get:
+      summary: Search or list authorized documents
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [mine, shared, project]
+        - name: projectId
+          in: query
+          schema: { type: integer }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: fromUtc
+          in: query
+          schema: { type: string, format: date-time }
+        - name: toUtc
+          in: query
+          schema: { type: string, format: date-time }
+        - name: query
+          in: query
+          schema: { type: string, maxLength: 255 }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [title, uploaded, category, size]
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Authorized paged document list
+        '401': { description: Authentication required }
+    post:
+      summary: Upload one or more documents
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, category, files]
+              properties:
+                title: { type: string, maxLength: 255 }
+                description: { type: string, maxLength: 2000 }
+                category:
+                  type: string
+                  enum: [Project Documents, Team Resources, Personal Files, Reports, Presentations, Other]
+                projectId: { type: integer, nullable: true }
+                taskId: { type: integer, nullable: true }
+                tags:
+                  type: array
+                  items: { type: string, maxLength: 100 }
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '200':
+          description: Independent per-file upload results
+        '400': { description: Invalid metadata or file }
+        '401': { description: Authentication required }
+        '403': { description: Project/task/document upload not authorized }
+  /api/documents/{documentId}:
+    patch:
+      summary: Update document metadata
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, minLength: 1, maxLength: 255 }
+                description: { type: string, maxLength: 2000 }
+                category: { type: string }
+                tags:
+                  type: array
+                  items: { type: string, maxLength: 100 }
+      responses:
+        '204': { description: Metadata updated }
+        '400': { description: Invalid metadata }
+        '401': { description: Authentication required }
+        '403': { description: Not the owner }
+        '404': { description: Document not found or not authorized }
+    delete:
+      summary: Permanently delete a document
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Document and file deleted }
+        '401': { description: Authentication required }
+        '403': { description: Not owner or project manager }
+        '404': { description: Document not found or not authorized }
+  /api/documents/{documentId}/download:
+    get:
+      summary: Download an authorized document
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: File content
+          content:
+            application/pdf: {}
+            application/octet-stream: {}
+            image/jpeg: {}
+            image/png: {}
+        '401': { description: Authentication required }
+        '403': { description: Document access denied }
+        '404': { description: Document not found or file unavailable }
+  /api/documents/{documentId}/preview:
+    get:
+      summary: Preview PDF or image content when supported
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Inline PDF or image content }
+        '404': { description: Preview not available; caller should offer download }
+        '401': { description: Authentication required }
+        '403': { description: Document access denied }
+  /api/documents/{documentId}/replace:
+    post:
+      summary: Replace the owner's document file
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '204': { description: Replacement committed }
+        '400': { description: Invalid, oversized, unsupported, infected, or unscannable file }
+        '401': { description: Authentication required }
+        '403': { description: Not the owner }
+  /api/documents/{documentId}/shares:
+    post:
+      summary: Share a document owned by the caller
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipientUserId: { type: integer }
+                recipientTeamKey: { type: string, maxLength: 100 }
+      responses:
+        '201': { description: Share created and notification sent }
+        '400': { description: Exactly one recipient required }
+        '401': { description: Authentication required }
+        '403': { description: Not the owner }
+  /api/documents/reports:
+    get:
+      summary: Administrator document activity report
+      responses:
+        '200':
+          description: Most uploaded types, active uploaders, and access patterns
+        '401': { description: Authentication required }
+        '403': { description: Administrator role required }

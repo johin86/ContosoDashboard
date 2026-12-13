@@ -6,6 +6,7 @@
 @inject IDashboardService DashboardService
 @inject INotificationService NotificationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IDocumentService DocumentService
 
 <PageTitle>Dashboard - ContosoDashboard</PageTitle>
 
@@ -51,6 +52,17 @@
                         <p class="card-text display-4 text-danger">@summary.UnreadNotifications</p>
                     </div>
                 </div>
+            </div>
+        </div>
+    }
+
+    @if (recentDocuments != null)
+    {
+        <div class="row mb-4">
+            <div class="col">
+                <div class="d-flex justify-content-between"><h3>Recent Documents</h3><a href="/documents" class="btn btn-sm btn-outline-primary">View all</a></div>
+                @if (recentDocuments.Count == 0) { <p class="text-muted">No authorized documents</p>; }
+                else { <div class="list-group">@foreach (var document in recentDocuments) { <a class="list-group-item list-group-item-action" href="/api/documents/@document.DocumentId/download"><strong>@document.Title</strong><small class="d-block text-muted">@document.Category · @document.UploadDateUtc.ToLocalTime().ToString("MMM dd, yyyy")</small></a> }</div> }
             </div>
         </div>
     }
@@ -124,6 +136,7 @@
     private DashboardSummary? summary;
     private List<Announcement>? announcements;
     private List<Notification>? recentNotifications;
+    private IReadOnlyList<Document>? recentDocuments;
     private string userName = "User";
     private int currentUserId = 0;
 
@@ -146,6 +159,7 @@
             summary = await DashboardService.GetDashboardSummaryAsync(currentUserId);
             announcements = await DashboardService.GetActiveAnnouncementsAsync();
             recentNotifications = await NotificationService.GetUserNotificationsAsync(currentUserId);
+            recentDocuments = await DocumentService.RecentAsync(currentUserId);
         }
     }
 

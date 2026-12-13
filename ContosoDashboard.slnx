@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/ContosoDashboard.IntegrationTests/ContosoDashboard.IntegrationTests.csproj" />
+    <Project Path="tests/ContosoDashboard.UnitTests/ContosoDashboard.UnitTests.csproj" />
+  </Folder>
+  <Project Path="ContosoDashboard/ContosoDashboard.csproj" />
+</Solution>

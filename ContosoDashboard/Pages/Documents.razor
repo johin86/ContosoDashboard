@@ -1,0 +1,39 @@
+@page "/documents"
+@attribute [Authorize]
+@inject IDocumentService DocumentService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Security.Claims
+
+<PageTitle>Documents</PageTitle>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1><span class="bi bi-file-earmark-text"></span> Documents</h1>
+  <a class="btn btn-primary" href="/documents/upload"><span class="bi bi-upload"></span> Upload</a>
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-md-3"><input class="form-control" placeholder="Search title, tags, uploader..." @bind="_query" /></div>
+  <div class="col-md-2"><select class="form-select" @bind="_scope"><option value="mine">My Documents</option><option value="shared">Shared with Me</option><option value="project">Project Documents</option></select></div>
+  <div class="col-md-2"><button class="btn btn-outline-primary" @onclick="LoadAsync">Search</button></div>
+</div>
+@if (_documents is null) { <p>Loading...</p> } else if (_documents.Items.Count == 0) { <div class="alert alert-info">No authorized documents found.</div> } else {
+<div class="table-responsive"><table class="table align-middle">
+<thead><tr><th>Title</th><th>Category</th><th>Uploader</th><th>Size</th><th>Actions</th></tr></thead>
+<tbody>@foreach (var d in _documents.Items) {
+<tr><td>@d.Title</td><td>@d.Category</td><td>@d.UploadedBy?.DisplayName</td><td>@FormatSize(d.FileSizeBytes)</td>
+<td><a class="btn btn-sm btn-outline-primary" href="/api/documents/@d.DocumentId/download" target="_blank">Download</a>
+@if (d.FileType is "application/pdf" or "image/jpeg" or "image/png") { <a class="btn btn-sm btn-outline-secondary" href="/api/documents/@d.DocumentId/preview" target="_blank">Preview</a> }</td></tr>}</tbody>
+</table></div>
+<small>Page @_documents.Page of @Math.Max(1, (int)Math.Ceiling(_documents.TotalCount / (double)_documents.PageSize)) · @_documents.TotalCount documents</small>
+}
+
+@code {
+  private PagedDocuments? _documents; private string _query = ""; private string _scope = "mine";
+  protected override async Task OnInitializedAsync() => await LoadAsync();
+  private async Task LoadAsync() {
+    var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+    if (int.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+      _documents = await DocumentService.SearchAsync(userId, _scope, null, null, _query, "uploaded", 1, 25);
+  }
+  private static string FormatSize(long bytes) => bytes < 1024*1024 ? $"{bytes/1024} KB" : $"{bytes/(1024*1024):0.0} MB";
+}

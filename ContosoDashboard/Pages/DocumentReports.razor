@@ -1,0 +1,23 @@
+@page "/documents/reports"
+@attribute [Authorize(Roles="Administrator")]
+@inject IDocumentService DocumentService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
+
+<PageTitle>Document Activity Report</PageTitle>
+<h1>Document Activity Report</h1>
+@if (_report is null) { <p>Loading...</p>; } else {
+<div class="row">
+<div class="col-md-4"><h3>Uploaded Types</h3><ul>@foreach(var item in _report.UploadedTypes){<li>@item.Key: @item.Value</li>}</ul></div>
+<div class="col-md-4"><h3>Active Uploaders</h3><ul>@foreach(var item in _report.ActiveUploaders){<li>@item.Key: @item.Value</li>}</ul></div>
+<div class="col-md-4"><h3>Recent Access</h3><ul>@foreach(var item in _report.AccessPatterns){<li>@item.Action · @item.Outcome · @item.OccurredUtc.ToLocalTime()</li>}</ul></div>
+</div>
+}
+@code {
+ private DocumentReport? _report;
+ protected override async Task OnInitializedAsync() {
+  var state=await AuthenticationStateProvider.GetAuthenticationStateAsync();
+  if(int.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,out var id)) _report=await DocumentService.ReportAsync(id);
+ }
+}

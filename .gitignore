@@ -64,6 +64,10 @@ artifacts/
 
 # SQLite local databases
 ContosoDashboard.db*
+AppData/uploads/*
+*.tmp
+*.swp
+.env*
 
 # StyleCop
 StyleCopReport.xml

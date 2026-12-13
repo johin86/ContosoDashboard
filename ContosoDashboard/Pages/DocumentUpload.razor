@@ -1,0 +1,45 @@
+@page "/documents/upload"
+@attribute [Authorize]
+@inject IDocumentService DocumentService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Security.Claims
+
+<PageTitle>Upload Documents</PageTitle>
+<h1>Upload Documents</h1>
+<div class="card"><div class="card-body">
+<div class="mb-3"><label class="form-label">Title</label><input class="form-control" @bind="_title" /></div>
+<div class="mb-3"><label class="form-label">Description</label><textarea class="form-control" @bind="_description"></textarea></div>
+<div class="mb-3"><label class="form-label">Category</label><select class="form-select" @bind="_category"><option value="">Select...</option>@foreach(var c in _categories){<option>@c</option>}</select></div>
+<div class="mb-3"><label class="form-label">Files (PDF, Office, TXT, JPEG, PNG; max 25 MB each)</label><InputFile OnChange="OnFilesChanged" multiple /></div>
+<p class="text-muted small">Training-only: files are stored locally outside <code>wwwroot</code>. Configure a local malware executable; if scanning is unavailable, uploads fail closed.</p>
+<button class="btn btn-primary" disabled="@(_uploading || _selected.Count == 0)" @onclick="UploadAsync">@(_uploading ? "Uploading..." : "Upload")</button>
+@foreach(var result in _results){<div class="alert @(result.Success ? "alert-success" : "alert-danger") mt-2">@result.FileName: @(result.Success ? "Uploaded" : result.Error)</div>}
+</div></div>
+
+@code {
+  private readonly string[] _categories = ["Project Documents","Team Resources","Personal Files","Reports","Presentations","Other"];
+  private string _title="", _description="", _category="";
+  private readonly List<(string FileName,string ContentType,Stream Content)> _selected=new();
+  private readonly List<DocumentFileResult> _results=new();
+  private bool _uploading;
+  [SupplyParameterFromQuery] public int? projectId {get;set;}
+  [SupplyParameterFromQuery] public int? taskId {get;set;}
+  private async Task OnFilesChanged(InputFileChangeEventArgs e) {
+    _selected.Clear(); _results.Clear();
+    foreach(var file in e.GetMultipleFiles(20)) {
+      var memory=new MemoryStream(); await file.OpenReadStream(25*1024*1024).CopyToAsync(memory); memory.Position=0;
+      _selected.Add((file.Name,file.ContentType,memory));
+    }
+  }
+  private async Task UploadAsync() {
+    _uploading=true; _results.Clear();
+    var state=await AuthenticationStateProvider.GetAuthenticationStateAsync();
+    if(!int.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,out var userId)){_uploading=false;return;}
+    var request=new DocumentUploadRequest(_title,_description,_category,projectId,taskId,[]);
+    var results=await DocumentService.UploadAsync(userId,request,_selected);
+    _results.AddRange(results); _selected.Clear(); _uploading=false;
+  }
+}
